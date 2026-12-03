@@ -61,4 +61,38 @@ class CustomEntitySpawnHandlerTest {
         CustomEntitySpawnHandler.apply(reused, announced, Map.of("test:model", definition));
         assertSame(original, reused.entity());
     }
+
+    @Test void announcedSeatOffsetReplacesGeyserComputedSeatPosition() {
+        GeyserSession session = mock(GeyserSession.class);
+        Entity original = mock(Entity.class);
+        when(original.getEntityId()).thenReturn(42);
+        when(original.getGeyserId()).thenReturn(77L);
+        when(original.getUuid()).thenReturn(UUID.randomUUID());
+        var packet = mock(ClientboundAddEntityPacket.class);
+        when(packet.getEntityId()).thenReturn(42);
+        when(packet.getMovement()).thenReturn(Vector3d.ZERO);
+        EntityDefinition<Entity> definition = new EntityDefinition<>(null, null, "test:model", .1f, .1f, 0,
+                new GeyserEntityProperties(), List.of());
+        Cache<Integer, String> announced = CacheBuilder.newBuilder().build();
+        Cache<Integer, Vector3f> seats = CacheBuilder.newBuilder().build();
+        announced.put(42, "test:model");
+        seats.put(42, Vector3f.from(0, 1.1f, 0));
+        var event = new JavaEntitySpawnEvent(session, packet, original);
+        CustomEntitySpawnHandler.apply(event, announced, seats, Map.of("test:model", definition));
+        CustomModelEntity model = assertInstanceOf(CustomModelEntity.class, event.entity());
+        assertNull(seats.getIfPresent(42), "consumed with the identifier");
+        assertEquals(Vector3f.from(0, 1.1f, 0), model.getSeatOffset());
+
+        model.getDirtyMetadata().apply(new org.cloudburstmc.protocol.bedrock.data.entity.EntityDataMap());
+        model.setRiderSeatPosition(Vector3f.from(0, 1.4f, 0)); // what EntityUtils.updateMountOffset computes
+        var data = new org.cloudburstmc.protocol.bedrock.data.entity.EntityDataMap();
+        model.getDirtyMetadata().apply(data);
+        assertEquals(Vector3f.from(0, 1.1f, 0), data.get(org.cloudburstmc.protocol.bedrock.data.entity.EntityDataTypes.SEAT_OFFSET));
+
+        model.setSeatOffset(null);
+        model.setRiderSeatPosition(Vector3f.from(0, 1.4f, 0));
+        data = new org.cloudburstmc.protocol.bedrock.data.entity.EntityDataMap();
+        model.getDirtyMetadata().apply(data);
+        assertEquals(Vector3f.from(0, 1.4f, 0), data.get(org.cloudburstmc.protocol.bedrock.data.entity.EntityDataTypes.SEAT_OFFSET));
+    }
 }

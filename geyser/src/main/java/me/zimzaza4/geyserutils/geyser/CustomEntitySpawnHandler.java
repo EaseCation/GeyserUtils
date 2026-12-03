@@ -13,15 +13,26 @@ final class CustomEntitySpawnHandler {
 
     static void apply(JavaEntitySpawnEvent event, Cache<Integer, String> announced,
                       Map<String, ? extends EntityDefinition<?>> definitions) {
+        apply(event, announced, null, definitions);
+    }
+
+    /**
+     * @param seatOffsets seat offsets announced together with the identifier (may be null); the entry is
+     *                    consumed together with the identifier
+     */
+    static void apply(JavaEntitySpawnEvent event, Cache<Integer, String> announced, Cache<Integer, Vector3f> seatOffsets,
+                      Map<String, ? extends EntityDefinition<?>> definitions) {
         if (announced == null) return;
-        String identifier = announced.asMap().remove(event.packet().getEntityId());
+        int javaId = event.packet().getEntityId();
+        String identifier = announced.asMap().remove(javaId);
+        Vector3f seatOffset = seatOffsets == null ? null : seatOffsets.asMap().remove(javaId);
         EntityDefinition<?> definition = identifier == null ? null : definitions.get(identifier);
         if (definition == null) return;
 
         var packet = event.packet();
         Entity original = event.originalEntity();
-        event.entity(new Entity(event.session(), original.getEntityId(), original.getGeyserId(),
+        event.entity(new CustomModelEntity(event.session(), original.getEntityId(), original.getGeyserId(),
                 original.getUuid(), definition, Vector3f.from(packet.getX(), packet.getY(), packet.getZ()),
-                packet.getMovement().toFloat(), packet.getYaw(), packet.getPitch(), packet.getHeadYaw()));
+                packet.getMovement().toFloat(), packet.getYaw(), packet.getPitch(), packet.getHeadYaw(), seatOffset));
     }
 }

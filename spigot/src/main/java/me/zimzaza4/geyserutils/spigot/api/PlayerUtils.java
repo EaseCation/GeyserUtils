@@ -10,6 +10,8 @@ import me.zimzaza4.geyserutils.spigot.GeyserUtils;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.util.Vector;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.*;
 import java.util.ArrayList;
@@ -76,6 +78,16 @@ public class PlayerUtils {
 
     public static void setCustomEntity(Player player, int id, String def) {
         EntityUtils.setCustomEntity(player, id, def);
+    }
+
+    /** @see EntityUtils#setCustomEntity(Player, int, String, Vector) */
+    public static void setCustomEntity(Player viewer, int entityId, String identifier, @Nullable Vector seatOffset) {
+        EntityUtils.setCustomEntity(viewer, entityId, identifier, seatOffset);
+    }
+
+    /** @see EntityUtils#sendSeatOffset(Player, int, Vector) */
+    public static void sendSeatOffset(Player viewer, int entityId, Vector seatOffset) {
+        EntityUtils.sendSeatOffset(viewer, entityId, seatOffset);
     }
 
     // (yes I'm aware it's "horrible" code), also this aint player packets at all lmao

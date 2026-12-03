@@ -3,7 +3,10 @@ package me.zimzaza4.geyserutils.spigot.api;
 import me.zimzaza4.geyserutils.common.channel.GeyserUtilsChannels;
 import me.zimzaza4.geyserutils.common.packet.*;
 import me.zimzaza4.geyserutils.spigot.GeyserUtils;
+import me.zimzaza4.geyserutils.common.util.Pos;
 import org.bukkit.entity.Player;
+import org.bukkit.util.Vector;
+import org.jetbrains.annotations.Nullable;
 
 import java.awt.*;
 import java.util.Map;
@@ -45,9 +48,37 @@ public class EntityUtils {
 
 
     public static void setCustomEntity(Player player, int entityId, String def) {
-        CustomEntityPacket packet = new CustomEntityPacket(entityId, def);
-        player.sendPluginMessage(GeyserUtils.getInstance(), GeyserUtilsChannels.MAIN, GeyserUtils.getPacketManager().encodePacket(packet));
+        setCustomEntity(player, entityId, def, null);
+    }
 
+    /**
+     * Makes the next spawn of {@code entityId} (within 30 s) for this Bedrock viewer use the custom entity
+     * definition {@code def}, which must be registered in the extension's custom-entities.json.
+     *
+     * @param seatOffset Bedrock rider seat position (RIDER_SEAT_POSITION, relative to the vehicle as the
+     *                   Bedrock client positions it, e.g. a player's eye-level origin) used whenever this
+     *                   entity rides another; replaces Geyser's computed offset. Null keeps Geyser's.
+     *                   Needs the matching extension; older extensions ignore it.
+     */
+    public static void setCustomEntity(Player player, int entityId, String def, @Nullable Vector seatOffset) {
+        CustomEntityPacket packet = new CustomEntityPacket(entityId, def, toPos(seatOffset));
+        player.sendPluginMessage(GeyserUtils.getInstance(), GeyserUtilsChannels.MAIN, GeyserUtils.getPacketManager().encodePacket(packet));
+    }
+
+    /**
+     * Changes the rider seat position of an already spawned entity for this viewer (see
+     * {@link #setCustomEntity(Player, int, String, Vector)}). It sticks for entities spawned as custom
+     * definitions; for other entities it applies only to the current mount.
+     */
+    public static void sendSeatOffset(Player player, int entityId, Vector seatOffset) {
+        CustomEntityDataPacket packet = new CustomEntityDataPacket();
+        packet.setEntityId(entityId);
+        packet.setSeatOffset(toPos(java.util.Objects.requireNonNull(seatOffset, "seatOffset")));
+        player.sendPluginMessage(GeyserUtils.getInstance(), GeyserUtilsChannels.MAIN, GeyserUtils.getPacketManager().encodePacket(packet));
+    }
+
+    private static Pos toPos(@Nullable Vector vector) {
+        return vector == null ? null : new Pos((float) vector.getX(), (float) vector.getY(), (float) vector.getZ());
     }
 
     // (yes I'm aware it's "horrible" code), also this aint player packets at all lmao

@@ -18,6 +18,12 @@ import org.geysermc.geyser.api.bedrock.camera.CameraPosition;
 
 public class Converter {
 
+    /** Seat offset from the wire, or null when absent or not finite (NaN/infinity would break the client). */
+    public static Vector3f seatOffset(Pos pos) {
+        if (pos == null || !Float.isFinite(pos.x()) || !Float.isFinite(pos.y()) || !Float.isFinite(pos.z())) return null;
+        return Vector3f.from(pos.x(), pos.y(), pos.z());
+    }
+
     public static org.cloudburstmc.protocol.bedrock.data.camera.CameraPreset serializeCameraPreset(CameraPreset preset) {
         org.cloudburstmc.protocol.bedrock.data.camera.CameraPreset cbPreset = new org.cloudburstmc.protocol.bedrock.data.camera.CameraPreset();
 

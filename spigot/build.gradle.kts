@@ -26,6 +26,7 @@ dependencies {
         isTransitive = false
     }
     compileOnly("net.easecation.fork.geysermc.floodgate:api:2.2.5-ec.2") // EaseCation Floodgate fork
+    compileOnly("org.jetbrains:annotations:24.0.1")
     compileOnly("org.projectlombok:lombok:1.18.32")
     annotationProcessor("org.projectlombok:lombok:1.18.32")
     implementation(project(":geyserutils-common"))

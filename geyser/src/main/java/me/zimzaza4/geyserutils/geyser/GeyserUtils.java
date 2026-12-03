@@ -89,6 +89,8 @@ public class GeyserUtils implements Extension {
     public static Map<String, EntityDefinition<?>> LOADED_ENTITY_DEFINITIONS = new HashMap<>();
     @Getter
     public static Map<GeyserConnection, Cache<Integer, String>> CUSTOM_ENTITIES = new ConcurrentHashMap<>();
+    /** Seat offsets announced with {@link CustomEntityPacket}; same lifetime as {@link #CUSTOM_ENTITIES}. */
+    public static Map<GeyserConnection, Cache<Integer, org.cloudburstmc.math.vector.Vector3f>> CUSTOM_ENTITY_SEATS = new ConcurrentHashMap<>();
     static Cape EMPTY_CAPE = new Cape("", "no-cape", new byte[0], true);
     private static List<String> ENTITIES_WAIT_FOR_LOAD = new ArrayList<>();
     @Getter
@@ -416,7 +418,8 @@ public class GeyserUtils implements Extension {
 
     @Subscribe
     public void onJavaEntitySpawn(JavaEntitySpawnEvent event) {
-        CustomEntitySpawnHandler.apply(event, CUSTOM_ENTITIES.get(event.session()), LOADED_ENTITY_DEFINITIONS);
+        CustomEntitySpawnHandler.apply(event, CUSTOM_ENTITIES.get(event.session()), CUSTOM_ENTITY_SEATS.get(event.session()),
+                LOADED_ENTITY_DEFINITIONS);
     }
 
     @Subscribe
@@ -481,6 +484,7 @@ public class GeyserUtils implements Extension {
     @Subscribe
     public void onSessionJoin(SessionLoginEvent event) {
         CUSTOM_ENTITIES.put(event.connection(), CacheBuilder.newBuilder().expireAfterWrite(30, TimeUnit.SECONDS).build());
+        CUSTOM_ENTITY_SEATS.put(event.connection(), CacheBuilder.newBuilder().expireAfterWrite(30, TimeUnit.SECONDS).build());
         if (event.connection() instanceof GeyserSession session) {
             registerPacketListener(session);
         }
@@ -489,6 +493,7 @@ public class GeyserUtils implements Extension {
     @Subscribe
     public void onSessionQuit(SessionDisconnectEvent event) {
         CUSTOM_ENTITIES.remove(event.connection());
+        CUSTOM_ENTITY_SEATS.remove(event.connection());
         if (event.connection() instanceof GeyserSession session) {
             PendingBoundParticles.clear(session);
         }
@@ -652,6 +657,13 @@ public class GeyserUtils implements Extension {
                 Cache<Integer, String> cache = CUSTOM_ENTITIES.get(session);
                 if (cache != null && LOADED_ENTITY_DEFINITIONS.containsKey(customEntityPacket.getIdentifier())) {
                     cache.put(customEntityPacket.getEntityId(), customEntityPacket.getIdentifier());
+                    var seats = CUSTOM_ENTITY_SEATS.get(session);
+                    if (seats != null) {
+                        // A re-announcement without an offset must not inherit an older one.
+                        var seat = Converter.seatOffset(customEntityPacket.getSeatOffset());
+                        if (seat == null) seats.invalidate(customEntityPacket.getEntityId());
+                        else seats.put(customEntityPacket.getEntityId(), seat);
+                    }
                 }
             });
         } else if (customPacket instanceof CameraInstructionCustomPayloadPacket cameraInstructionPacket) {
@@ -690,8 +702,18 @@ public class GeyserUtils implements Extension {
             }
 
         } else if (customPacket instanceof CustomEntityDataPacket customEntityDataPacket) {
+            session.ensureInEventLoop(() -> {
             Entity entity = session.getEntityCache().getEntityByJavaId(customEntityDataPacket.getEntityId());
             if (entity != null) {
+                var seat = Converter.seatOffset(customEntityDataPacket.getSeatOffset());
+                if (seat != null) {
+                    if (entity instanceof CustomModelEntity model) {
+                        model.setSeatOffset(seat);
+                    } else if (entity.getVehicle() != null) {
+                        // Not a custom model: one-shot, Geyser recomputes it on the next mount change.
+                        entity.getDirtyMetadata().put(EntityDataTypes.SEAT_OFFSET, seat);
+                    }
+                }
                 if (customEntityDataPacket.getHeight() != null)
                     entity.setBoundingBoxHeight(customEntityDataPacket.getHeight());
                 if (customEntityDataPacket.getWidth() != null)
@@ -704,6 +726,7 @@ public class GeyserUtils implements Extension {
                     entity.getDirtyMetadata().put(EntityDataTypes.VARIANT, customEntityDataPacket.getVariant());
                 entity.updateBedrockMetadata();
             }
+            });
         } else if (customPacket instanceof EntityPropertyPacket<?> entityPropertyPacket) {
             // In the event loop so the update follows the spawn it refers to. Works for any entity whose
             // type registered the property, including players (and the viewer's own player entity).
