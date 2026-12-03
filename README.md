@@ -59,8 +59,10 @@ entity type, vanilla ones included). If the file cannot be parsed the bundled de
 left untouched. The log shows `Loaded custom-entities.json: N custom entities ...` and
 `Registered N of M player properties`.
 
-The bundled default lists the 20 active riding ornaments of CodeFunCore `OrnamentManager` and the 96 custom
-pets of `ECPetPlugin`, all defined in `ec_hub`, plus the four main-server player booleans `easecation:custom`,
+The bundled default lists the 20 active riding ornaments of CodeFunCore `OrnamentManager`, the 96 custom
+`easecation:pet_*` pets of `ECPetPlugin` and the 5 other custom pet identifiers used by ECPet's pet classes
+(skylantern, tiepimake, trophy, dragon_mount, stonegolem), all defined in `ec_hub` (mogui and ghosarea_goat
+have no client definition and are listed under `excluded`), plus the four main-server player booleans `easecation:custom`,
 `easecation:custom_spectator`, `easecation:custom_armor_status`, `easecation:defense`. Regenerate it with
 
 ```

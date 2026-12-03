@@ -28,6 +28,7 @@ class CustomEntityConfigTest {
         assertEquals(List.of(), warnings);
         assertEquals(20, config.entities().stream().filter(id -> id.startsWith("easecation:ornament_")).count());
         assertEquals(96, config.entities().stream().filter(id -> id.startsWith("easecation:pet_")).count());
+        assertEquals(5, config.entities().stream().filter(id -> id.startsWith("easecation:") && !id.startsWith("easecation:ornament_") && !id.startsWith("easecation:pet_")).count());
         assertTrue(config.entities().contains("easecation:pet_hd_binglu"));
         assertEquals(List.of("easecation:custom", "easecation:custom_spectator", "easecation:custom_armor_status",
                         "easecation:defense"),
@@ -89,7 +90,7 @@ class CustomEntityConfigTest {
         Path folder = dir.resolve("geyserutils");
         var first = CustomEntityConfig.load(folder, info::add, warn::add);
         assertTrue(Files.exists(folder.resolve(CustomEntityConfig.FILE_NAME)));
-        assertEquals(116, first.entities().size());
+        assertEquals(121, first.entities().size());
         assertEquals(List.of(), warn);
 
         Files.writeString(folder.resolve(CustomEntityConfig.FILE_NAME), "{\"entities\": [\"only:one\"]}");
@@ -97,7 +98,7 @@ class CustomEntityConfigTest {
 
         Files.writeString(folder.resolve(CustomEntityConfig.FILE_NAME), "{ not json");
         var fallback = CustomEntityConfig.load(folder, info::add, warn::add);
-        assertEquals(116, fallback.entities().size());
+        assertEquals(121, fallback.entities().size());
         assertEquals(1, warn.size());
         assertEquals("{ not json", Files.readString(folder.resolve(CustomEntityConfig.FILE_NAME)), "user file kept");
     }

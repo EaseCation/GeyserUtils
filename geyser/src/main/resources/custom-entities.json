@@ -116,7 +116,12 @@
     "easecation:pet_yd_award_dog",
     "easecation:pet_yinliaoji",
     "easecation:pet_zaiyanfeinong",
-    "easecation:pet_zongzi"
+    "easecation:pet_zongzi",
+    "easecation:dragon_mount",
+    "easecation:skylantern",
+    "easecation:stonegolem",
+    "easecation:tiepimake",
+    "easecation:trophy"
   ],
   "playerProperties": [
     {
@@ -142,11 +147,14 @@
   ],
   "excluded": {
     "reason": "referenced by the server sources but no client entity definition in ec_hub",
-    "ids": []
+    "ids": [
+      "easecation:ghosarea_goat",
+      "easecation:mogui"
+    ]
   },
   "sources": {
     "ornaments": "CodeFunCore/src/main/java/net/easecation/codefuncore/application/ornament/OrnamentManager.java (20 ids)",
-    "pets": "ECPet/src/main/java/net/easecation/ecpet/ECPetPlugin.java (96 ids)",
+    "pets": "ECPet/src/main/java (103 ids)",
     "pack": "ec_hub.zip (550 client entities)"
   }
 }

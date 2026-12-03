@@ -4,7 +4,8 @@
 The list holds the EaseCation custom entity identifiers the Geyser extension registers at startup:
 
 * riding ornaments: every "easecation:ornament_*" literal in CodeFunCore's OrnamentManager.java;
-* pets: every "easecation:pet_*" literal in ECPet's ECPetPlugin.java;
+* pets: every "easecation:pet_*" literal in ECPet's ECPetPlugin.java, plus the other "easecation:*"
+  identifiers used by ECPet's pet classes (skylantern, tiepimake, trophy, dragon_mount, ...);
 
 kept only when the Bedrock resource pack (ec_hub, the zip that Geyser serves) defines a client entity
 with that identifier. Registering an identifier without a client definition only adds a name to
@@ -37,6 +38,7 @@ REPO = Path(__file__).resolve().parent.parent
 OUTPUT = REPO / "geyser" / "src" / "main" / "resources" / "custom-entities.json"
 ORNAMENT_SOURCE = "CodeFunCore/src/main/java/net/easecation/codefuncore/application/ornament/OrnamentManager.java"
 PET_SOURCE = "ECPet/src/main/java/net/easecation/ecpet/ECPetPlugin.java"
+PET_SOURCE_DIR = "ECPet/src/main/java"
 
 # Same order and defaults as CodeFunCore ECEntityProperties.registerCustomProperties (minecraft:player);
 # the Bedrock client indexes properties by registration order.
@@ -121,9 +123,19 @@ def client_entity_ids(pack: Path) -> set[str]:
     return ids
 
 
+def other_pet_ids(source_dir: Path) -> list[str]:
+    """Pet identifiers outside the easecation:pet_ naming, e.g. PetSkyLantern's "easecation:skylantern"."""
+    found = set()
+    for path in sorted(source_dir.rglob("*.java")):
+        text = strip_comments(path.read_text(encoding="utf-8"))
+        found.update(i for i in re.findall(r'"(easecation:[a-z0-9_]*[a-z0-9])"', text)
+                     if not i.startswith("easecation:pet_"))
+    return sorted(found)
+
+
 def build(codefuncore: Path, ec_hub: Path) -> dict:
     ornaments = literals(codefuncore / ORNAMENT_SOURCE, "easecation:ornament_")
-    pets = literals(codefuncore / PET_SOURCE, "easecation:pet_")
+    pets = literals(codefuncore / PET_SOURCE, "easecation:pet_") + other_pet_ids(codefuncore / PET_SOURCE_DIR)
     defined = client_entity_ids(ec_hub)
     wanted = ornaments + pets
     return {
@@ -138,7 +150,7 @@ def build(codefuncore: Path, ec_hub: Path) -> dict:
         },
         "sources": {
             "ornaments": ORNAMENT_SOURCE + f" ({len(ornaments)} ids)",
-            "pets": PET_SOURCE + f" ({len(pets)} ids)",
+            "pets": PET_SOURCE_DIR + f" ({len(pets)} ids)",
             "pack": ec_hub.name + f" ({len(defined)} client entities)",
         },
     }
