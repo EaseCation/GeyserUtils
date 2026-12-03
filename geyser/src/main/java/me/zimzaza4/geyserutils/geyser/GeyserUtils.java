@@ -134,11 +134,21 @@ public class GeyserUtils implements Extension {
         else properties.put(entityId, pairs);
     }
 
+    /**
+     * Queues the properties collected with {@link #addProperty} for registration in the
+     * GeyserDefineEntityPropertiesEvent. Bedrock receives entity property definitions once, when the
+     * session starts, and Geyser rejects additions after that event, so calls after Geyser has loaded
+     * are ignored with a warning (they used to recurse into this method until the stack overflowed).
+     */
     public static void registerProperties(String entityId) {
         if (GEYSER_LOADED) {
-            registerProperties(entityId);
+            if (instance != null) {
+                instance.logger().warning("Ignoring property registration for " + entityId
+                        + ": entity properties can only be registered while Geyser starts");
+            }
+            return;
         }
-        ENTITIES_WAIT_FOR_LOAD.add(entityId);
+        if (!ENTITIES_WAIT_FOR_LOAD.contains(entityId)) ENTITIES_WAIT_FOR_LOAD.add(entityId);
     }
 
     public static NbtMap registerPropertiesForGeyser(String entityId) {
