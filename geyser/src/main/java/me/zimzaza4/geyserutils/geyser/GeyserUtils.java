@@ -35,6 +35,7 @@ import org.geysermc.geyser.api.event.bedrock.SessionLoginEvent;
 import org.geysermc.geyser.api.event.lifecycle.GeyserDefineCommandsEvent;
 import org.geysermc.geyser.api.event.lifecycle.GeyserDefineEntityPropertiesEvent;
 import org.geysermc.geyser.api.event.lifecycle.GeyserPostInitializeEvent;
+import org.geysermc.geyser.api.event.lifecycle.GeyserPreInitializeEvent;
 import org.geysermc.geyser.api.extension.Extension;
 import org.geysermc.geyser.api.skin.Cape;
 import org.geysermc.geyser.api.skin.Skin;
@@ -92,6 +93,7 @@ public class GeyserUtils implements Extension {
     private static List<String> ENTITIES_WAIT_FOR_LOAD = new ArrayList<>();
     @Getter
     private static GeyserUtils instance;
+    private CustomEntityConfig config;
 
     public static final Integer MAX_VALUE = 1000000;
 
@@ -182,6 +184,7 @@ public class GeyserUtils implements Extension {
                         .build());
 
          */
+        if (REGISTERED_ENTITIES.contains(id)) return;
         if (GEYSER_LOADED) {
             registerEntityToGeyser(id);
         }
@@ -191,7 +194,8 @@ public class GeyserUtils implements Extension {
     public static void registerEntityToGeyser(String id) {
         NbtMap registry = Registries.BEDROCK_ENTITY_IDENTIFIERS.get();
         List<NbtMap> idList = new ArrayList<>(registry.getList("idlist", NbtType.COMPOUND));
-        idList.add(NbtMap.builder()
+        // Geyser reloads fire GeyserDefineEntityPropertiesEvent again; keep one entry per identifier.
+        if (idList.stream().noneMatch(entry -> id.equals(entry.getString("id")))) idList.add(NbtMap.builder()
                 .putString("id", id)
                 .putString("bid", "")
                 .putBoolean("hasspawnegg", false)
@@ -340,6 +344,19 @@ public class GeyserUtils implements Extension {
         }
 
         return closestColorIndex;
+    }
+
+    /** Runs before Geyser builds its entity registries, so the configured identifiers make it into them. */
+    @Subscribe
+    public void onPreInitialize(GeyserPreInitializeEvent event) {
+        CustomEntityConfig config = CustomEntityConfig.load(dataFolder(),
+                message -> logger().info(message), message -> logger().warning(message));
+        int before = REGISTERED_ENTITIES.size();
+        config.entities().forEach(GeyserUtils::addCustomEntity);
+        logger().info("Loaded " + CustomEntityConfig.FILE_NAME + ": " + config.entities().size()
+                + " custom entities (" + (REGISTERED_ENTITIES.size() - before) + " new), "
+                + config.playerProperties().size() + " player properties");
+        this.config = config;
     }
 
     @Subscribe
