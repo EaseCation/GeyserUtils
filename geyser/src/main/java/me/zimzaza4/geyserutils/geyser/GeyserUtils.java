@@ -374,6 +374,7 @@ public class GeyserUtils implements Extension {
 
     @Subscribe
     public void onDefineProperties(GeyserDefineEntityPropertiesEvent event) {
+        registerPlayerProperties(event);
         for (String registeredEntity : REGISTERED_ENTITIES) {
             registerEntityToGeyser(registeredEntity);
         }
@@ -385,6 +386,32 @@ public class GeyserUtils implements Extension {
         }
         // Prevent Error: "Cannot add properties outside the GeyserDefineEntityProperties event!"
         scheduler.schedule(() -> Registries.BEDROCK_ENTITY_PROPERTIES.get().addAll(entityProperties), 1, TimeUnit.SECONDS);
+    }
+
+    private void registerPlayerProperties(GeyserDefineEntityPropertiesEvent event) {
+        if (config == null || config.playerProperties().isEmpty()) return;
+        Identifier player = Identifier.of("minecraft", "player");
+        Set<String> existing = new HashSet<>();
+        event.properties(player).forEach(property -> existing.add(property.identifier().toString()));
+        int registered = 0;
+        for (CustomEntityConfig.PlayerProperty property : config.playerProperties()) {
+            // A Geyser reload fires the event again against the same player definition.
+            if (existing.contains(property.identifier())) continue;
+            Identifier id = Identifier.of(property.identifier());
+            try {
+                switch (property.kind()) {
+                    case BOOL -> event.registerBooleanProperty(player, id, (Boolean) property.defaultValue());
+                    case INT -> event.registerIntegerProperty(player, id, property.min().intValue(), property.max().intValue(),
+                            (Integer) property.defaultValue());
+                    case FLOAT -> event.registerFloatProperty(player, id, property.min().floatValue(), property.max().floatValue(),
+                            (Float) property.defaultValue());
+                }
+                registered++;
+            } catch (RuntimeException e) {
+                logger().warning("Cannot register player property " + property.identifier() + ": " + e.getMessage());
+            }
+        }
+        logger().info("Registered " + registered + " of " + config.playerProperties().size() + " player properties");
     }
 
     @Subscribe
@@ -677,20 +704,20 @@ public class GeyserUtils implements Extension {
                     entity.getDirtyMetadata().put(EntityDataTypes.VARIANT, customEntityDataPacket.getVariant());
                 entity.updateBedrockMetadata();
             }
-        } else if (customPacket instanceof EntityPropertyPacket entityPropertyPacket) {
-            Entity entity = session.getEntityCache().getEntityByJavaId(entityPropertyPacket.getEntityId());
-            if (entity != null) {
-                if (entityPropertyPacket.getIdentifier() == null
-                        || entityPropertyPacket.getValue() == null) return;
-
-                if (entity.getPropertyManager() == null) return;
-                if (entityPropertyPacket.getValue() instanceof Boolean value) {
-                    entity.getPropertyManager().addProperty(new BooleanProperty(Identifier.of(entityPropertyPacket.getIdentifier()), false), value);
-                } else if (entityPropertyPacket.getValue() instanceof Integer value) {
-                    entity.getPropertyManager().addProperty(new IntProperty(Identifier.of(entityPropertyPacket.getIdentifier()), MAX_VALUE, MIN_VALUE, 0), value);
+        } else if (customPacket instanceof EntityPropertyPacket<?> entityPropertyPacket) {
+            // In the event loop so the update follows the spawn it refers to. Works for any entity whose
+            // type registered the property, including players (and the viewer's own player entity).
+            session.ensureInEventLoop(() -> {
+                Entity entity = session.getEntityCache().getEntityByJavaId(entityPropertyPacket.getEntityId());
+                if (entity == null) return;
+                if (EntityPropertyUpdates.stage(entity, entityPropertyPacket.getIdentifier(), entityPropertyPacket.getValue())) {
+                    // Sent now when the entity is spawned on the client, otherwise with its next metadata update.
+                    entity.updateBedrockEntityProperties();
+                } else {
+                    logger().debug("Ignoring property " + entityPropertyPacket.getIdentifier() + "=" + entityPropertyPacket.getValue()
+                            + " for " + entity.getDefinition().identifier() + ": not registered for that type or wrong value");
                 }
-                entity.updateBedrockEntityProperties();
-            }
+            });
         } else if (customPacket instanceof EntityPropertyRegisterPacket entityPropertyRegisterPacket) {
             if (entityPropertyRegisterPacket.getIdentifier() == null
                     || entityPropertyRegisterPacket.getType() == null) return;
