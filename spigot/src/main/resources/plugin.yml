@@ -4,6 +4,8 @@ main: me.zimzaza4.geyserutils.spigot.GeyserUtils
 authors:
   - zimzaza4
   - willem.dev
+softdepend:
+  - floodgate
 commands:
   bparticle:
     description: Send a Bedrock particle (geyserutils:main) - tests geyserutilsbridge client mod

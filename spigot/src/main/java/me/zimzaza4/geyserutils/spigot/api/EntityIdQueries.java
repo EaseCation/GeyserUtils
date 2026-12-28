@@ -62,6 +62,16 @@ public final class EntityIdQueries {
         pending.future.complete(Map.copyOf(result));
     }
 
+    public static boolean hasPending(UUID viewer) {
+        if (viewer == null) return false;
+        for (Pending pending : PENDING.values()) {
+            if (viewer.equals(pending.viewer) && !pending.future.isDone()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static void cancelViewer(UUID viewer) {
         PENDING.values().stream().filter(p -> p.viewer.equals(viewer))
                 .forEach(p -> p.future.completeExceptionally(new CancellationException("Viewer changed session")));
