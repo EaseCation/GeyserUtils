@@ -13,7 +13,7 @@ subprojects {
         extensions.configure<PublishingExtension> {
             publications.create<MavenPublication>("maven") {
                 // Runtime version stays 1.0-SNAPSHOT as on the servers; the EaseCation repository gets this release.
-                version = "1.0-ec.3"
+                version = "1.0-ec.4"
                 from(components["java"])
                 pom {
                     description.set("EaseCation fork of GeyserExtensionists GeyserUtils")
